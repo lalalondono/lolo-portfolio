@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LOLO · Laura Londoño</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="LOLO, the creative portfolio of Laura Londoño: game and character design, UX/UI, 3D and creative technology.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Dancing+Script:wght@500&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<header class="top">
+  <a href="#" id="homeLink" class="logo" aria-label="lolo, home">
+    <svg viewBox="0 0 126 56" aria-hidden="true"><g fill="currentColor"><rect x="0" y="0" width="13" height="56" rx="6.5"/><rect x="67" y="0" width="13" height="56" rx="6.5"/></g><g fill="none" stroke="currentColor" stroke-width="13"><circle cx="40" cy="37" r="12.5"/><circle cx="107" cy="37" r="12.5"/></g></svg>
+  </a>
+  <div class="top-r">
+    <button class="menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="nav">menu</button>
+    <div class="nav" id="nav">
+      <div id="navMount"></div>
+      <div id="pfMount"></div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section id="home" class="view" aria-labelledby="homeTitle">
+    <h1 class="sr" id="homeTitle">LOLO, the creative portfolio of Laura Londoño</h1>
+    <div id="stage"></div>
+    <div id="board" hidden></div>
+    <div id="maya" hidden></div>
+    <div class="home-bar">
+      <p class="count" id="count" aria-live="polite"></p>
+      <div id="viewMount"></div>
+      <p class="hint" id="hint"></p>
+    </div>
+  </section>
+
+  <section id="project" class="view" aria-live="polite"></section>
+
+  <section id="about" class="view" aria-label="About Laura">
+    <div class="ab-fade" aria-hidden="true"></div>
+    <div class="ab-track">
+      <div class="ab-panel ab-p-hero">
+        <div class="ab-hero-row">
+          <div class="ab-portrait ab-in">
+            <div class="ab-frame"><div class="ab-card"></div></div>
+            <div class="mascot" id="mascot"></div>
+            <span class="ab-badge" aria-hidden="true">poke me ✦</span>
+          </div>
+          <div class="ab-intro ab-in">
+            <div class="ab-intro-top">
+              <p class="ab-kicker">ABOUT</p>
+              <h1 class="ab-name">Laura Londoño</h1>
+              <p class="ab-tagline" id="aboutTag">Useful, playful interfaces.</p>
+              <p class="ab-role"><span id="aboutRole">Product Designer / Creative Technologist</span></p>
+              <p class="ab-role-sub">Assistant Professor, Digital Animation · Dubai</p>
+            </div>
+            <div class="ab-bio"><p id="aboutBio"></p></div>
+            <div class="ab-under">
+              <p class="ab-hint">Her eyes follow you. Poke her, grab and stretch her, tap her hair or her clothes.</p>
+              <p class="ab-cue" aria-hidden="true">scroll <span>→</span></p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="ab-panel ab-p-links ab-in">
+        <p class="ab-h"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M14.5 1.5 7 9M14.5 1.5 10 14.5 7 9 1.5 6z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>Portfolio &amp; contact</p>
+        <button class="ab-bar" type="button" id="cvBtn"><span class="ab-bar-i" aria-hidden="true">CV</span><span><b>Curriculum vitae</b><small>PDF · 2 pages</small></span><span class="ab-open">Download <span aria-hidden="true">↓</span></span></button>
+        <div class="ab-tiles" id="abTiles"></div>
+      </div>
+      <section class="ab-panel ab-p-exp" aria-labelledby="abExpH">
+        <div class="ab-sec-h"><span class="ab-kicker">01</span><h2 id="abExpH">Experience</h2></div>
+        <div class="ab-exp-cols">
+          <div><p class="ab-sub-h">Teaching</p><ul class="ab-time" id="abTeach" aria-label="Teaching"></ul></div>
+          <div><p class="ab-sub-h">Industry</p><ul class="ab-time" id="abIndustry" aria-label="Industry"></ul></div>
+        </div>
+      </section>
+      <section class="ab-panel ab-p-edu" aria-labelledby="abEduH">
+        <div class="ab-sec-h"><span class="ab-kicker">02</span><h2 id="abEduH">Education &amp; languages</h2></div>
+        <p class="ab-sub-h">Education</p><ul class="ab-time" id="abEdu" aria-label="Education"></ul>
+        <p class="ab-sub-h ab-lang-h">Languages</p><ul class="ab-time ab-langs-time" id="abLang" aria-label="Languages"></ul>
+      </section>
+      <section class="ab-panel ab-p-credits" aria-labelledby="abCreditsH">
+        <div class="ab-sec-h"><span class="ab-kicker">03</span><h2 id="abCreditsH">Credits</h2></div>
+        <div class="ab-credits" id="abCredits"></div>
+      </section>
+      <section class="ab-panel ab-p-press" aria-labelledby="abPressH">
+        <div class="ab-sec-h"><span class="ab-kicker">04</span><h2 id="abPressH">Awards, press &amp; exhibitions</h2></div>
+        <div class="ab-press-list" id="abPress"></div>
+      </section>
+      <section class="ab-panel ab-p-tools" aria-labelledby="abToolsH">
+        <div class="ab-sec-h"><span class="ab-kicker">05</span><h2 id="abToolsH">Tools &amp; skills</h2><p class="ab-sec-note">Grab the pills, throw them around, hover a colour to find its group.</p></div>
+        <div class="ab-walls">
+          <div class="ab-wall"><p class="ab-sub-h">Tools</p><div id="abToolWall"></div></div>
+          <div class="ab-wall"><p class="ab-sub-h">Skills</p><div id="abSkillWall"></div></div>
+        </div>
+      </section>
+      <section class="ab-panel ab-p-photos" aria-labelledby="abPhotosH">
+        <div class="ab-sec-h"><span class="ab-kicker">06</span><h2 id="abPhotosH">Behind the scenes</h2></div>
+        <div class="ab-photos">
+          <div class="ab-stack" id="abStack"></div>
+          <div class="ab-photo-cap" aria-live="polite"><span class="ab-photo-n" id="abPhotoN">01 / 07</span><p id="abPhotoCap"></p><p class="ab-photo-hint">Drag or tap the photo to see the next one.</p></div>
+        </div>
+      </section>
+      <section class="ab-panel ab-p-music" aria-labelledby="abMusicH">
+        <div class="ab-sec-h"><span class="ab-kicker">07</span><h2 id="abMusicH">On rotation</h2></div>
+        <p class="ab-music-note">What plays in the studio while I model, sculpt and grade. Press play on the playlist.</p>
+        <div class="ab-music ab-one">
+          <div class="ab-spotify">
+            <div class="ab-sp-frame">
+              <p class="ab-sp-fallback">The Spotify player appears here once the site is hosted.<br><a href="https://open.spotify.com/playlist/65mQw0k7Eep8NFPAB9FVmu" target="_blank" rel="noopener">Open “De todito” on Spotify ↗<span class="sr"> (opens in a new tab)</span></a></p>
+              <iframe data-testid="embed-iframe" title="Spotify playlist: De todito" src="https://open.spotify.com/embed/playlist/65mQw0k7Eep8NFPAB9FVmu?utm_source=generator&amp;theme=0&amp;si=96a9edab37ca44b9" width="100%" height="352" frameborder="0" allowfullscreen allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+            </div>
+          </div>
+        </div>
+      </section>
+      <div class="ab-panel ab-p-end">
+        <div class="ab-talk" id="abTalk"></div>
+        <p class="ab-end-sub">Got an idea, a collaboration, a fun project, or just want to say hi? My inbox is open. Drop me a message!</p>
+        <form class="ab-shoot" id="abShoot" novalidate>
+          <label class="sr" for="abMsg">Your message</label>
+          <textarea id="abMsg" rows="5" maxlength="1200" placeholder="Hi Lolo, I’d love to…"></textarea>
+          <div class="ab-shoot-row">
+            <label class="sr" for="abFrom">Your name</label>
+            <input id="abFrom" type="text" autocomplete="name" placeholder="Your name (optional)">
+            <span class="ab-sling" id="abSling"></span>
+          </div>
+          <ol class="ab-howto" aria-label="How to send">
+            <li><span>1</span>Write your message above.</li>
+            <li><span>2</span>Grab the <b>↑</b> button and pull it away, like a slingshot.</li>
+            <li><span>3</span>Pull until the purple ring is full, then let go to send it flying.</li>
+          </ol>
+          <p class="ab-shoot-note" id="abShootNote" aria-live="polite">Or just tap the button. It opens your email app with your message ready to send.</p>
+        </form>
+      </div>
+    </div>
+    <div class="ab-progress" aria-hidden="true"><span id="abProg"></span></div>
+  </section>
+</main>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-label="Enlarged image"><img loading="lazy" decoding="async" id="lbImg" alt=""></div>
+<div class="toast" id="toast" role="status"></div>
+<script src="js/data.js"></script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+<script src="js/app.js"></script>
