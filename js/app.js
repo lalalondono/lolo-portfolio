@@ -3275,7 +3275,7 @@ function createPortrait(){
   let FIG = null, FIGBM = null;
   /* character mode: her 3D renders as a few whole looks (hairstyles), each a body plus a face patch per expression.
      Any expression the engine asks for resolves to the nearest face she actually has. */
-  let FX = null;
+  let FX = null, BLANK = null;
   const RES16 = { e:'g_e', ene:'g_e', ne:'g_ne', nne:'g_n', n:'g_n', nnw:'g_n', nw:'g_nw', wnw:'g_nw', w:'g_nw', wsw:'g_sw', sw:'g_sw', ssw:'g_s', s:'g_s', sse:'g_s', se:'g_se', ese:'g_e' };
   const FIGMAP = { angry:'squint', ouch:'squint', scrunch:'squint', wind:'squint', cry:'squint', sneeze1:'squint', yawn2:'squint',
     sick:'dizzy', scared:'shock', stars:'shock', raised:'shock', gumpop:'shock', yawn:'shock',
@@ -3300,6 +3300,8 @@ function createPortrait(){
       return pics[key] = cv;
     }
     if(FIG) return FIG;
+    /* her 3D pictures are still on the way: show nothing rather than the old drawn cartoon */
+    if(typeof DATA !== 'undefined' && DATA.lolo){ if(!BLANK){ BLANK = document.createElement('canvas'); BLANK.width = BLANK.height = 4; } return BLANK; }
     if(pics[name]) return pics[name];
     const cv = document.createElement('canvas'); cv.width = cv.height = PIC;
     /* willReadFrequently keeps the canvas in plain memory: rasterized once, cheap to draw from right away */
