@@ -3685,7 +3685,7 @@ function createPortrait(){
     if(now === lastTick) return;
     const dt = Math.min(.04, last ? (now - last) / 1000 : 0); last = now; lastTick = now;
     if(!tStart) tStart = now;
-    if(canvas.isConnected && !gl && !glFailed && !glLost && !initGL()){ glFailed = true; gl = null; api.ok = false; }
+    if(canvas.isConnected && !gl && !glFailed && !glLost && !initGL()){ glFailed = true; gl = null; api.ok = false; if(api.onFail) setTimeout(api.onFail, 0); return; }
     if(canvas.isConnected && gl){
       if(!uploadedBase){ ['rest', 'closed', 'half'].forEach(upload); uploadedBase = true; }
       for(let k = 0; k < 4 && queue.length; k++) upload(queue.shift());
@@ -4855,10 +4855,15 @@ function buildAbout(){
       } });
   }
 }
-/* CV: the button is in place; the PDF is added when the site goes public */
-$('#cvBtn').addEventListener('click', () => {
-  const t = $('#toast'); t.textContent = 'The CV download will be available soon.';
-  t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600);
+/* CV: downloads the PDF (inside Claude through the downloads capability, elsewhere as a normal download) */
+const CV_PDF = 'art/about/laura-londono-cv.pdf', CV_NAME = 'Laura-Londono-Academic-CV.pdf';
+$('#cvBtn').addEventListener('click', async () => {
+  const t = $('#toast'), say = (m, ms) => { t.textContent = m; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), ms); };
+  try{
+    const dl = window.claude && window.claude.use ? await window.claude.use('downloads').catch(() => null) : null;
+    if(dl){ say('Preparing the CV…', 4000); const blob = await (await fetch(CV_PDF)).blob(); await dl.save({ filename:CV_NAME, data:blob }); t.classList.remove('show'); return; }
+    const a = document.createElement('a'); a.href = CV_PDF; a.download = CV_NAME; document.body.appendChild(a); a.click(); a.remove();
+  }catch(e){ window.open(CV_PDF, '_blank', 'noopener'); }
 });
 document.documentElement.style.setProperty('--logo-as', `url("${new URL(DATA.eth.ic_artstation, document.baseURI).href}")`);
 function aboutTiles(pf, count){
@@ -5133,6 +5138,7 @@ async function rsUnlock(r, pass){
   const key = await crypto.subtle.deriveKey({ name:'PBKDF2', salt, iterations:310000, hash:'SHA-256' }, base, { name:'AES-GCM', length:256 }, false, ['decrypt']);
   const plain = await crypto.subtle.decrypt({ name:'AES-GCM', iv }, key, data);
   RS_OPEN[r.slug] = JSON.parse(new TextDecoder().decode(plain));
+  window.__lockPass = pass;
 }
 const rsDet = slug => (RS_DETAIL[slug] || (RS_OPEN[slug] && RS_OPEN[slug].detail) || []).filter(x => !String(x[0]).startsWith('__'));
 const RS_LOCK_IC = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
@@ -6450,71 +6456,119 @@ let talkRAF = 0;
 /* ================= STUDENT SAMPLES =================
    A bento of projects by Laura's students, one per portfolio: Design Thinking decks in UX (each a picture of the
    deck with its PDF to download) and 3D, animation and illustration work in 3D (click a picture to see it big). */
-const SAMPLES = {
-  ux:[
-    { key:'bodyview', cat:'Design Thinking', title:'BodyView', who:'Wardah Usman and Mahmoud Hani Sami', course:'Design Thinking', img:'img/f1222d351fbd.webp', pdf:'art/samples/bodyview.pdf', pages:25 },
-    { key:'discover-people', cat:'Design Thinking', title:'Discover People', who:'Aira Conahap and Lina Zouari', course:'Design Thinking, Final Project', img:'img/0b20701e016c.webp', pdf:'art/samples/discover-people.pdf', pages:41 },
-    { key:'smart-parking', cat:'Design Thinking', title:'Smart Campus Parking', who:'Aira Conahap and Lina Zouari', course:'Design Thinking, Studio 01', img:'img/61dcfb79e912.webp', pdf:'art/samples/smart-parking.pdf', pages:41 }],
-  '3d':[
-    { key:'chess-set', cat:'3D Design', title:'Harry Potter Chess Set Design', who:'Shahed Moh Fawaz Estanbilli', img:'art/samples/chess-set.webp' },
-    { key:'altar', cat:'3D Design', title:'Character Design, Altar', who:'Hussein Mohamed Abdelhady', img:'art/samples/altar.webp' },
-    { key:'scottish-cow', cat:'3D Design', title:'Character Design, Scottish Cow', who:'Waleed Mosleh', img:'art/samples/scottish-cow.webp' },
-    { key:'figure-drawing', cat:'Core Classes', title:'Figure Drawing Illustrations Portfolio', who:'Mareya Al-Zoubi', img:'art/samples/figure-drawing.webp' },
-    { key:'mg-alessia-cara', cat:'Motion Graphics', title:'Dead Man, Kinetic Typography', who:'Mohammad Mirahmadi', img:'art/samples/mg-alessia-cara.webp', video:'art/samples/mg-alessia-cara.mp4' },
-    { key:'mg-ruler-of-everything', cat:'Motion Graphics', title:'Ruler of Everything, Kinetic Typography', who:'Sara Fazal Rahim', img:'art/samples/mg-ruler-of-everything.webp', video:'art/samples/mg-ruler-of-everything.mp4' },
-    { key:'mg-stylist-by-mir', cat:'Motion Graphics', title:'Self Presentation', who:'Mohammad Mirahmadi', img:'art/samples/mg-stylist-by-mir.webp', video:'art/samples/mg-stylist-by-mir.mp4' },
-    { key:'mg-snowman', cat:'Motion Graphics', title:'Snowman, Motion Graphics', who:'Joud AlAlwani', img:'art/samples/mg-snowman.webp', video:'art/samples/mg-snowman.mp4' },
-    { key:'mg-i-deserve-it', cat:'Motion Graphics', title:'XS, Rina Sawayama, Kinetic Typography', who:'Mohammad Mirahmadi', img:'art/samples/mg-i-deserve-it.webp', video:'art/samples/mg-i-deserve-it.mp4' },
-    { key:'mg-demoreel-joud', cat:'Motion Graphics', title:'Graphic Design Demo Reel', who:'Joud AlAlwani', img:'art/samples/mg-demoreel-joud.webp', video:'art/samples/mg-demoreel-joud.mp4' },
-    { key:'mg-studies', cat:'Motion Graphics', title:'Motion Graphics Studies', who:'Mohammad Mirahmadi', img:'art/samples/mg-studies.webp', video:'art/samples/mg-studies.mp4' },
-    { key:'st-comic-angel', cat:'Animation & Storytelling', title:'Angel’s Blood: The Rise of Katherina, Comic', who:'Mohammad Mirahmadi and Waleed Mosleh', img:'art/samples/st-comic-angel.webp', pdf:'art/samples/st-comic-angel.pdf', pages:16 },
-    { key:'st-hide-and-seek', cat:'Animation & Storytelling', title:'Hide and Seek, Storyboarding', who:'Shamsa Almehairi', img:'art/samples/st-hide-and-seek.webp', video:'art/samples/st-hide-and-seek.mp4' },
-    { key:'st-animatic-waleed', cat:'Animation & Storytelling', title:'Animatic', who:'Waleed Mosleh', img:'art/samples/st-animatic-waleed.webp', video:'art/samples/st-animatic-waleed.mp4' },
-    { key:'st-final-animatic', cat:'Animation & Storytelling', title:'Final Animatic', who:'Mohammad Mirahmadi', img:'art/samples/st-final-animatic.webp', video:'art/samples/st-final-animatic.mp4' },
-    { key:'st-2d-animation-waleed', cat:'Animation & Storytelling', title:'2D Animation', who:'Waleed Mosleh', img:'art/samples/st-2d-animation-waleed.webp', video:'art/samples/st-2d-animation-waleed.mp4' },
-    { key:'3d-dormroom-diorama', cat:'3D Design', title:'Dormroom Diorama', who:'Mohammad Almarri', img:'art/samples/3d-dormroom-diorama.webp' },
-    { key:'3d-little-girl', cat:'3D Design', title:'Little Girl', who:'Waleed Mosleh', img:'art/samples/3d-little-girl.webp' },
-    { key:'3d-little-girl-closeup', cat:'3D Design', title:'Little Girl, Close-up', who:'Waleed Mosleh', img:'art/samples/3d-little-girl-closeup.webp' },
-    { key:'3d-viking-house', cat:'3D Design', title:'Viking Fantasy House Diorama', who:'Shahed Fawaz', img:'art/samples/3d-viking-house.webp' },
-    { key:'3d-my-home', cat:'3D Design', title:'My Home', who:'Mohammad Almarri', img:'art/samples/3d-my-home.webp' },
-    { key:'3d-character-animation-shamsa', cat:'Animation & Storytelling', title:'Character Animation Showreel', who:'Shamsa Almehairi', img:'art/samples/3d-character-animation-shamsa.webp', video:'art/samples/3d-character-animation-shamsa.mp4' },
-    { key:'core-figure-drawing-waleed', cat:'Core Classes', title:'Figure Drawing', who:'Waleed Mosleh', img:'art/samples/core-figure-drawing-waleed.webp' },
-    { key:'core-drawings-waleed', cat:'Core Classes', title:'Drawings, from his Demo Reel', who:'Waleed Mosleh', img:'art/samples/core-drawings-waleed.webp', video:'art/samples/core-drawings-waleed.mp4' },
-    { key:'core-demo-reel-waleed', cat:'Animation & Storytelling', title:'Demo Reel, Portfolio', who:'Waleed Mosleh', img:'art/samples/core-demo-reel-waleed.webp', video:'art/samples/core-demo-reel-waleed.mp4' }]
+/* Student Samples are locked: the project list (titles, names) and every student file are encrypted (AES-GCM, key from the
+   password with PBKDF2), so nothing can be seen or downloaded without the password. One password opens the whole page
+   for the rest of the visit; files are decrypted one by one as the visitor reaches them. */
+const SS_COUNTS = { 'Motion Graphics':7, 'Design Thinking':3, '3D Design':8, 'Animation & Storytelling':7, 'Core Classes':3 };
+const SS_LOCKED = 'art/samples/x/list.txt';
+const SS_BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+let SS_DATA = null, SS_KEY = null;
+async function ssUnlock(pass){
+  const b64 = (await (await fetch(SS_LOCKED)).text()).trim(), bin = atob(b64), buf = new Uint8Array(bin.length);
+  for(let k = 0; k < bin.length; k++) buf[k] = bin.charCodeAt(k);
+  const salt = buf.slice(0, 16), iv = buf.slice(16, 28), data = buf.slice(28);
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name:'PBKDF2', salt, iterations:310000, hash:'SHA-256' }, base, { name:'AES-GCM', length:256 }, false, ['decrypt']);
+  const plain = await crypto.subtle.decrypt({ name:'AES-GCM', iv }, key, data);
+  SS_DATA = JSON.parse(new TextDecoder().decode(plain)).items; SS_KEY = key; window.__lockPass = pass;
+}
+/* a student file, decrypted once into a local address the page can show */
+const SS_URLS = {};
+const ssUrl = ref => {
+  if(!ref || !String(ref).startsWith('enc:')) return Promise.resolve(ref);
+  if(SS_URLS[ref]) return SS_URLS[ref];
+  const [, id, mime] = ref.split(':');
+  return SS_URLS[ref] = (async () => {
+    const b = new Uint8Array(await (await fetch(`art/samples/x/${id}.bin`)).arrayBuffer());
+    const plain = await crypto.subtle.decrypt({ name:'AES-GCM', iv:b.slice(0, 12) }, SS_KEY, b.slice(12));
+    return URL.createObjectURL(new Blob([plain], { type:mime }));
+  })();
 };
+/* a locked video arrives in 64 KB pieces: each piece is unlocked as soon as it lands and handed to the player, so it starts
+   after the first pieces instead of the whole file (browsers without MediaSource get the whole video once it is ready) */
+const SS_PIECE = 65536 + 28, SS_VTYPE = 'video/mp4; codecs="avc1.64001F, mp4a.40.2"';
+async function ssPieces(id, onPiece){
+  const res = await fetch(`art/samples/x/${id}.bin`); if(!res.ok) throw new Error('missing');
+  const rd = res.body.getReader(); let buf = new Uint8Array(0);
+  const take = async b => onPiece(new Uint8Array(await crypto.subtle.decrypt({ name:'AES-GCM', iv:b.slice(0, 12) }, SS_KEY, b.slice(12))));
+  for(;;){
+    const { done, value } = await rd.read();
+    if(value){ const n = new Uint8Array(buf.length + value.length); n.set(buf); n.set(value, buf.length); buf = n; }
+    while(buf.length >= SS_PIECE){ await take(buf.slice(0, SS_PIECE)); buf = buf.slice(SS_PIECE); }
+    if(done){ if(buf.length) await take(buf); return; }
+  }
+}
+function ssVideoSrc(v, ref){
+  const id = ref.split(':')[1], MS = window.ManagedMediaSource || window.MediaSource;
+  if(MS && MS.isTypeSupported && MS.isTypeSupported(SS_VTYPE)){
+    const ms = new MS();
+    if(window.ManagedMediaSource && MS === window.ManagedMediaSource) v.disableRemotePlayback = true;
+    ms.addEventListener('sourceopen', () => {
+      const sb = ms.addSourceBuffer(SS_VTYPE), queue = []; let finished = false;
+      const d = parseFloat(ref.split(':')[2]); if(d > 0) try{ ms.duration = d; }catch(e){}
+      const pump = () => { if(sb.updating || ms.readyState !== 'open') return;
+        if(queue.length){ try{ sb.appendBuffer(queue.shift()); }catch(e){ setTimeout(pump, 400); } }
+        else if(finished){ try{ ms.endOfStream(); }catch(e){} } };
+      sb.addEventListener('updateend', pump);
+      ssPieces(id, p => { queue.push(p); pump(); }).then(() => { finished = true; pump(); }).catch(() => { try{ ms.endOfStream('network'); }catch(e){} });
+    }, { once:true });
+    return Promise.resolve(URL.createObjectURL(ms));
+  }
+  const parts = [];
+  return ssPieces(id, p => { parts.push(p); }).then(() => URL.createObjectURL(new Blob(parts, { type:'video/mp4' })));
+}
+const ssFill = root => {
+  root.querySelectorAll('img[data-ref]').forEach(im => { const r = im.dataset.ref; im.removeAttribute('data-ref'); ssUrl(r).then(u => { im.src = u; }).catch(() => {}); });
+  root.querySelectorAll('video[data-ref-poster]').forEach(v => { const r = v.dataset.refPoster; v.removeAttribute('data-ref-poster'); ssUrl(r).then(u => { v.poster = u; }).catch(() => {}); });
+};
+
 /* the courses, in this order; every sample names one with cat */
 const SS_CATS = ['Motion Graphics', 'Design Thinking', '3D Design', 'Animation & Storytelling', 'Core Classes'];
-const SS_LIST = () => SS_CATS.flatMap(c => [...SAMPLES.ux, ...SAMPLES['3d']].filter(x => x.cat === c));
+const SS_LIST = () => SS_DATA ? SS_CATS.flatMap(c => SS_DATA.filter(x => x.cat === c)) : [];
 /* the Student Samples folder on the home boards holds one icon per course; each opens that course on the page */
 const SS_ICON = { 'Motion Graphics':'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180"><rect width="180" height="180" rx="30" fill="#e0577a"/><path d="M70 58v64l54-32z" fill="#fff"/></svg>'), 'Design Thinking':'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180"><rect width="180" height="180" rx="30" fill="#e0a32b"/><path d="M90 40a32 32 0 0 0-19 58v12h38V98a32 32 0 0 0-19-58zM74 118h32v8a6 6 0 0 1-6 6H80a6 6 0 0 1-6-6z" fill="#fff"/></svg>'), '3D Design':'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180"><rect width="180" height="180" rx="30" fill="#4a6cf0"/><path d="M90 38l42 22v52l-42 22-42-22V60zM90 38v48m0 0l42-26M90 86l-42-26M90 86v48" fill="none" stroke="#fff" stroke-width="8" stroke-linejoin="round"/></svg>'), 'Storytelling':'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180"><rect width="180" height="180" rx="30" fill="#8f6fe0"/><path d="M46 52h40c6 0 4 4 4 10v74c0-6-4-8-10-8H46zM134 52H94c-6 0-4 4-4 10v74c0-6 4-8 10-8h34z" fill="#fff"/></svg>'), 'Animation & Storytelling':'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180"><rect width="180" height="180" rx="30" fill="#f08a3c"/><rect x="40" y="52" width="100" height="76" rx="10" fill="#fff"/><path d="M52 52v76M128 52v76" stroke="#f08a3c" stroke-width="6"/><path d="M58 62h-6m6 14h-6m6 14h-6m6 14h-6m6 14h-6M128 62h-6m6 14h-6m6 14h-6m6 14h-6m6 14h-6" stroke="#f08a3c" stroke-width="5"/><path d="M82 74v32l26-16z" fill="#f08a3c"/></svg>'), 'Core Classes':'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180"><rect width="180" height="180" rx="30" fill="#14a3a8"/><path d="M120 42l18 18-64 64-24 6 6-24z" fill="#fff"/><path d="M110 52l18 18" stroke="#14a3a8" stroke-width="6"/></svg>') };
 const SS_SLUG = c => 'ss-' + c.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-const SS_FILES = () => SS_CATS.map(c => { const L = SS_LIST().filter(x => x.cat === c); return L.length && { title:`${c} · ${L.length} ${L.length === 1 ? 'project' : 'projects'}`, image:SS_ICON[c], href:'#student-samples', cat:SS_SLUG(c), color:'#14a3a8', file:c }; }).filter(Boolean);
+const SS_FILES = () => SS_CATS.map(c => { const L = { length:SS_COUNTS[c] || 0 }; return L.length && { title:`${c} · ${L.length} ${L.length === 1 ? 'project' : 'projects'}`, image:SS_ICON[c], href:'#student-samples', cat:SS_SLUG(c), color:'#14a3a8', file:c }; }).filter(Boolean);
 document.addEventListener('click', e => { const g = e.target.closest('.bd-file, [data-cat]'); if(g && g.dataset && g.dataset.cat) window.__ssJump = g.dataset.cat; }, true);
-/* Short names for the Student Samples left menu (the viewers keep the full titles) */
-const SS_SHORT = { 'mg-alessia-cara':'Dead Man', 'mg-ruler-of-everything':'Ruler of Everything', 'mg-stylist-by-mir':'Self Presentation', 'mg-snowman':'Snowman', 'mg-i-deserve-it':'XS', 'mg-demoreel-joud':'Demo Reel', 'mg-studies':'Studies',
-  'bodyview':'BodyView', 'discover-people':'Discover People', 'smart-parking':'Campus Parking',
-  'chess-set':'Chess Set', 'altar':'Altar', 'scottish-cow':'Scottish Cow', '3d-dormroom-diorama':'Dorm Room', '3d-little-girl':'Little Girl', '3d-little-girl-closeup':'Little Girl Close-up', '3d-viking-house':'Viking House', '3d-my-home':'My Home',
-  'st-comic-angel':'Angel’s Blood', 'st-hide-and-seek':'Hide and Seek', 'st-animatic-waleed':'Animatic', 'st-final-animatic':'Final Animatic', 'st-2d-animation-waleed':'2D Animation', '3d-character-animation-shamsa':'Character Animation', 'core-demo-reel-waleed':'Demo Reel',
-  'figure-drawing':'Figure Illustrations', 'core-figure-drawing-waleed':'Figure Drawing', 'core-drawings-waleed':'Drawings' };
-/* Student Samples load light: the strip shows small thumbnails, and a project's full picture
-   downloads only when it is shown (or is next in line) */
-const SS_HAS_TH = true;
-const SS_TH = u => SS_HAS_TH && /^art\/samples\/[^/]+\.webp$/.test(u) ? u.replace('art/samples/', 'art/samples/th/') : u;
-const ssWake = t => { t.querySelectorAll('img[data-lsrc]').forEach(im => { im.src = im.dataset.lsrc; im.removeAttribute('data-lsrc'); });
-  t.querySelectorAll('video[data-lposter]').forEach(v => { v.poster = v.dataset.lposter; v.removeAttribute('data-lposter'); }); };
+function ssLockScreen(){
+  const sec = $('#project');
+  sec.style.setProperty('--c', '#14a3a8');
+  sec.innerHTML = `<div class="pj-wrap ss-locked"><nav class="pj-index" aria-label="On this page"><a class="pj-back" href="#">← home</a></nav>
+    <article class="pj-main pjb-grid">
+      <header class="pjb pjb-title ss-titlecard pj-reveal in" id="pj-top"><h1>Student <em>Samples</em></h1>
+        <p class="pj-lede">A selection of projects by my students, grouped by course: ${SS_CATS.filter(c => SS_COUNTS[c]).join(', ')}.</p><span class="pjb-fx" aria-hidden="true"></span></header>
+      <section class="pjb pj-step pj-reveal in sp4 ss-lockcard rs-locked"><div class="rs-lock"><div class="ss-lock-icons" aria-hidden="true">${SS_CATS.filter(c => SS_COUNTS[c]).map(c => `<img src="${SS_ICON[c]}" alt="">`).join('')}</div>
+        <form class="rs-lock-form" autocomplete="off"><span class="rs-lock-tag">${RS_LOCK_IC}Private</span><b>Student work is shared privately</b><p>Enter the password to see the projects.</p>
+        <div class="rs-lock-row"><label class="vh" for="ss-pass">Password</label><input id="ss-pass" type="password" placeholder="Password" required><button type="submit">Unlock</button></div>
+        <p class="rs-lock-msg" role="status" aria-live="polite"></p></form></div></section>
+    </article></div>`;
+  proj.slug = 'student-samples'; proj.scrolled = false; proj.shots = []; proj.links = []; proj.ids = []; sec.scrollTop = 0;
+  const form = sec.querySelector('form'), inp = form.querySelector('input'), msg = form.querySelector('.rs-lock-msg'), btn = form.querySelector('button');
+  form.addEventListener('submit', async e => {
+    e.preventDefault(); btn.disabled = true; msg.textContent = 'Checking…';
+    try{ await ssUnlock(inp.value); if(proj.slug === 'student-samples') openSamples(); }
+    catch(err){ msg.textContent = 'That password isn’t right. Please try again.'; btn.disabled = false; inp.select(); }
+  });
+  setTimeout(() => { if(document.activeElement === document.body) inp.focus({ preventScroll:true }); }, 400);
+}
 function openSamples(){
+  /* locked until the password is given; the password already used for the research opens it straight away */
+  if(!SS_DATA){
+    if(window.__lockPass){ const p = window.__lockPass; ssUnlock(p).then(() => { if(proj.slug === 'student-samples' && SS_DATA) openSamples(); }).catch(() => { window.__lockPass = ''; }); }
+    return ssLockScreen();
+  }
   const sec = $('#project'), ALL = SS_LIST(), CATS = SS_CATS.filter(c => ALL.some(x => x.cat === c));
   const slug = c => 'ss-' + c.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   sec.style.setProperty('--c', '#14a3a8');
   const tile = (x, i) => `<figure class="ss-tile" id="ss-t-${x.key}" style="--i:${i}">
-      ${x.video !== undefined ? (x.video ? `<div class="ss-vid"><video data-src="${x.video}" ${i ? 'data-lposter' : 'poster'}="${x.img}" playsinline preload="none" aria-label="${escH(x.title)}${x.who ? ', by ' + escH(x.who) : ''}"></video><button type="button" class="ss-play" aria-label="Play ${escH(x.title)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg></button><button type="button" class="ss-full" aria-label="Watch full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>` : `<div class="ss-vid ss-vid-off"><img ${i ? 'data-l' : ''}src="${x.img}" alt="${escH(x.title)}${x.who ? ', by ' + escH(x.who) : ''}" loading="lazy"><span class="ss-vnote">Video · plays on the full website</span></div>`) : `<button type="button" class="ss-img" data-k="${x.key}" aria-label="${escH(x.title)}${x.who ? ', by ' + escH(x.who) : ''}: see it bigger"><img ${i ? 'data-l' : ''}src="${x.img}" alt="${escH(x.title)}${x.who ? ', by ' + escH(x.who) : ''}" loading="lazy"></button>`}
+      ${x.video !== undefined ? (x.video ? `<div class="ss-vid"><video data-ref-video="${x.video}" data-ref-poster="${x.img}" playsinline preload="none" aria-label="${escH(x.title)}${x.who ? ', by ' + escH(x.who) : ''}"></video><button type="button" class="ss-play" aria-label="Play ${escH(x.title)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg></button><button type="button" class="ss-full" aria-label="Watch full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>` : `<div class="ss-vid ss-vid-off"><img src="${SS_BLANK}" data-ref="${x.img}" alt="${escH(x.title)}${x.who ? ', by ' + escH(x.who) : ''}" loading="lazy"><span class="ss-vnote">Video · plays on the full website</span></div>`) : `<button type="button" class="ss-img" data-k="${x.key}" aria-label="${escH(x.title)}${x.who ? ', by ' + escH(x.who) : ''}: see it bigger"><img src="${SS_BLANK}" data-ref="${x.img}" alt="${escH(x.title)}${x.who ? ', by ' + escH(x.who) : ''}" loading="lazy"></button>`}
       <figcaption class="ss-cap"><b>${escH(x.title)}</b>${x.who ? `<span>${escH(x.who)}</span>` : ''}${x.course ? `<small>${escH(x.course)}</small>` : ''}</figcaption>
-      ${x.pdf ? `<a class="ss-dl" href="${x.pdf}" download="${x.key}.pdf" target="_blank" rel="noopener" aria-label="Download ${escH(x.title)} (PDF, ${x.pages} pages)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Download PDF</a>` : ''}
+      ${x.pdf ? `<a class="ss-dl" href="#" data-ref-pdf="${x.pdf}" data-name="${x.key}.pdf" aria-label="Download ${escH(x.title)} (PDF, ${x.pages} pages)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Download PDF</a>` : ''}
     </figure>`;
   const idx = CATS.map((c, n) => [slug(c), `${String(n + 1).padStart(2, '0')} ${c}`]);
   sec.innerHTML = `
     <div class="pj-wrap">
-      <nav class="pj-index" aria-label="On this page"><a class="pj-back" href="#">← home</a><ol>${idx.map(([id, t], k) => `<li><a href="#student-samples" data-to="${id}"${k ? '' : ' class="on"'}>${t}</a>${1 ? `<ol class="ss-sub">${ALL.filter(x => slug(x.cat) === id).map(x => `<li><a href="#student-samples" data-ss="${x.key}" title="${escH(x.title)}${x.who ? ', ' + escH(x.who) : ''}">${escH(SS_SHORT[x.key] || x.title)}</a></li>`).join('')}</ol>` : ''}</li>`).join('')}</ol></nav>
+      <nav class="pj-index" aria-label="On this page"><a class="pj-back" href="#">← home</a><ol>${idx.map(([id, t], k) => `<li><a href="#student-samples" data-to="${id}"${k ? '' : ' class="on"'}>${t}</a>${1 ? `<ol class="ss-sub">${ALL.filter(x => slug(x.cat) === id).map(x => `<li><a href="#student-samples" data-ss="${x.key}" title="${escH(x.title)}${x.who ? ', ' + escH(x.who) : ''}">${escH(x.short || x.title)}</a></li>`).join('')}</ol>` : ''}</li>`).join('')}</ol></nav>
       <article class="pj-main pjb-grid">
         <header class="pjb pjb-title ss-titlecard pj-reveal in" id="pj-top">
           <h1>Student <em>Samples</em></h1>
@@ -6524,13 +6578,14 @@ function openSamples(){
         ${CATS.map((c, n) => { const L = ALL.filter(x => x.cat === c); return `<section class="pjb pj-step pj-reveal sp4 ss-step" id="${slug(c)}">
           <div class="pj-step-head"><span class="pj-step-n">${String(n + 1).padStart(2, '0')}</span><h3>${c}<small class="pj-step-sub">${L.length} ${L.length === 1 ? 'project' : 'projects'}</small></h3></div>
           <div class="ssv" data-i="0"><div class="ssv-stage">${L.map((x, i) => tile(x, i).replace('<figure class="ss-tile"', `<figure class="ss-tile${i ? '' : ' on'}"`)).join('')}${L.length > 1 ? `<button type="button" class="ssv-nav ssv-prev" aria-label="Previous project">‹</button><button type="button" class="ssv-nav ssv-next" aria-label="Next project">›</button>` : ''}</div>
-          ${L.length > 1 ? `<div class="ssv-strip" role="tablist" aria-label="${c} projects">${L.map((x, i) => `<button type="button" class="ssv-th${i ? '' : ' on'}" data-i="${i}" role="tab" aria-selected="${!i}" title="${escH(x.title)}${x.who ? ', ' + escH(x.who) : ''}"><img src="${SS_TH(x.img)}" alt="" loading="lazy" decoding="async">${x.video !== undefined ? '<i class="ssv-badge" aria-hidden="true">▶</i>' : x.pdf ? '<i class="ssv-badge" aria-hidden="true">PDF</i>' : ''}</button>`).join('')}</div>` : ''}</div>
+          ${L.length > 1 ? `<div class="ssv-strip" role="tablist" aria-label="${c} projects">${L.map((x, i) => `<button type="button" class="ssv-th${i ? '' : ' on'}" data-i="${i}" role="tab" aria-selected="${!i}" title="${escH(x.title)}${x.who ? ', ' + escH(x.who) : ''}"><img src="${SS_BLANK}" data-ref="${x.th || x.img}" alt="" decoding="async">${x.video !== undefined ? '<i class="ssv-badge" aria-hidden="true">▶</i>' : x.pdf ? '<i class="ssv-badge" aria-hidden="true">PDF</i>' : ''}</button>`).join('')}</div>` : ''}</div>
           <span class="pjb-fx" aria-hidden="true"></span>
         </section>`; }).join('')}
       </article>
     </div>
     <aside class="pj-pool" aria-label="Student samples"><div class="pj-water"><div class="pj-floats"></div><div class="pj-pool-rim" aria-hidden="true"></div></div><div class="pj-peek" aria-hidden="true"></div></aside>`;
   proj.slug = 'student-samples'; proj.scrolled = false; sec.scrollTop = 0;
+  sec.querySelectorAll('.ssv').forEach(box => { const T = box.querySelectorAll('.ss-tile'); T[0] && ssFill(T[0]); T[1] && ssFill(T[1]); const st = box.querySelector('.ssv-strip'); st && ssFill(st); });
   const rev = new IntersectionObserver(es => es.forEach(e => { if(e.isIntersecting) e.target.classList.add('in'); }), { root:sec, threshold:0, rootMargin:'0px 0px -15% 0px' });
   sec.querySelectorAll('.pj-reveal').forEach(el => rev.observe(el));
   const links = [...sec.querySelectorAll('.pj-index a[data-to]')];
@@ -6540,16 +6595,18 @@ function openSamples(){
   /* videos wait for the play button: nothing downloads until someone chooses to watch, and it plays with sound.
      One video plays at a time, and a video stops when it scrolls away or another project is picked */
   const sound = (v, on) => { v.muted = !on; };
-  const start = v => { vids.forEach(o => o !== v && !o.paused && o.pause()); if(!v.src) v.src = v.dataset.src; v.muted = false; v.controls = true; v.parentNode.classList.add('playing'); const pr = v.play(); if(pr) pr.catch(() => {}); };
+  const start = async v => { vids.forEach(o => o !== v && !o.paused && o.pause()); v.controls = true; v.parentNode.classList.add('playing');
+    if(!v.src && v.dataset.refVideo){ v.parentNode.classList.add('ss-loading'); try{ const r = v.dataset.refVideo; v.src = r.startsWith('encv:') ? await ssVideoSrc(v, r) : await ssUrl(r); }catch(e){ v.dispatchEvent(new Event('error')); } v.parentNode.classList.remove('ss-loading'); }
+    v.muted = false; const pr = v.play(); if(pr) pr.catch(() => {}); };
   sec.querySelectorAll('.ss-play').forEach(b => b.addEventListener('click', () => start(b.parentNode.querySelector('video'))));
   vids.forEach(v => v.addEventListener('play', () => vids.forEach(o => o !== v && !o.paused && o.pause())));
   const vio = new IntersectionObserver(es => es.forEach(e => { if(!e.isIntersecting && !e.target.paused) e.target.pause(); }), { root:sec, threshold:0 });
   vids.forEach(v => vio.observe(v));
-  sec.querySelectorAll('.ss-full').forEach(b => b.addEventListener('click', () => { const v = b.parentNode.querySelector('video'); start(v);
-    const fs = v.requestFullscreen || v.webkitRequestFullscreen || v.webkitEnterFullscreen; if(fs) try { fs.call(v); } catch(e){} }));
+  sec.querySelectorAll('.ss-full').forEach(b => b.addEventListener('click', () => { const v = b.parentNode.querySelector('video');
+    const fs = v.requestFullscreen || v.webkitRequestFullscreen; if(fs) try { const r = fs.call(v); r && r.catch && r.catch(() => {}); } catch(e){} start(v); }));
   /* one viewer per course: the strip and the arrows choose what it shows; a video that leaves the viewer stops */
   const pick = (box, n) => { const T = [...box.querySelectorAll('.ss-tile')], B = [...box.querySelectorAll('.ssv-th')]; n = (n + T.length) % T.length; box.dataset.i = n;
-    T.forEach((t, k) => { const on = k === n; t.classList.toggle('on', on); if(on || k === (n + 1) % T.length) ssWake(t); const v = t.querySelector('video'); if(v && !on){ v.pause(); if(!v.muted) sound(v, false); } });
+    T.forEach((t, k) => { const on = k === n; t.classList.toggle('on', on); if(on || k === (n + 1) % T.length) ssFill(t); const v = t.querySelector('video'); if(v && !on){ v.pause(); if(!v.muted) sound(v, false); } });
     B.forEach((b, k) => { b.classList.toggle('on', k === n); b.setAttribute('aria-selected', k === n); }); const ob = B[n], st = ob && ob.parentNode; if(st){ const l = ob.offsetLeft, r = l + ob.offsetWidth; /* the strip moves only when the chosen project is out of sight */
       if(l < st.scrollLeft) st.scrollTo({ left:l - 8, behavior:pjReduce ? 'auto' : 'smooth' }); else if(r > st.scrollLeft + st.clientWidth) st.scrollTo({ left:r - st.clientWidth + 8, behavior:pjReduce ? 'auto' : 'smooth' }); } };
   sec.querySelectorAll('.ssv').forEach(box => { box.querySelectorAll('.ssv-th').forEach(b => b.addEventListener('click', () => pick(box, +b.dataset.i)));
@@ -6558,7 +6615,7 @@ function openSamples(){
   /* opened from a course icon in the folder: go straight to that course */
   if(window.__ssJump){ const t = document.getElementById(window.__ssJump); window.__ssJump = ''; if(t) setTimeout(() => t.scrollIntoView({ behavior:pjReduce ? 'auto' : 'smooth', block:'start' }), 350); }
   proj.shots = []; proj.links = links; proj.ids = idx.map(x => x[0]);
-  const zoom = x => { $('#lbImg').src = x.img; $('#lbImg').alt = `${x.title}, by ${x.who}`; $('#lightbox').classList.add('show'); };
+  const zoom = x => { $('#lbImg').src = SS_BLANK; ssUrl(x.img).then(u => { $('#lbImg').src = u; }); $('#lbImg').alt = `${x.title}, by ${x.who}`; $('#lightbox').classList.add('show'); };
   sec.querySelectorAll('.ss-img').forEach(b => b.addEventListener('click', () => zoom(ALL.find(z => z.key === b.dataset.k))));
   /* the floating menu on the right lists every sample; a token takes you to its picture */
   buildPool(sec.querySelector('.pj-pool'), -1, CATS.map(c => { const n = ALL.filter(x => x.cat === c).length; return { href:'#student-samples', title:c, sub:`${n} ${n === 1 ? 'project' : 'projects'}`, color:'#14a3a8', img:SS_ICON[c], cover:SS_ICON[c], on:false }; }));
@@ -6566,19 +6623,17 @@ function openSamples(){
   /* the left menu lists each course's projects: one opens in its course's viewer */
   sec.querySelectorAll('.ss-sub a[data-ss]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); const t = document.getElementById('ss-t-' + a.dataset.ss); if(!t) return;
     const box = t.closest('.ssv'); if(box) pick(box, [...box.querySelectorAll('.ss-tile')].indexOf(t)); (t.closest('.ss-step') || t).scrollIntoView({ behavior:pjReduce ? 'auto' : 'smooth', block:'start' }); }));
-  /* inside Claude the viewer saves files through the downloads capability; on a normal site the plain link downloads */
+  /* PDFs are decrypted, then saved: through Claude's downloads capability inside Claude, as a normal download elsewhere */
   sec.querySelectorAll('.ss-dl').forEach(a => a.addEventListener('click', async e => {
-    if(!(window.claude && window.claude.use)) return;
     e.preventDefault(); if(a.dataset.busy) return; a.dataset.busy = '1';
-    const lab = a.lastChild, was = lab.textContent;
+    const lab = a.lastChild, was = lab.textContent; lab.textContent = 'Preparing…';
     try{
-      const dl = await window.claude.use('downloads');
-      if(!dl){ window.open(a.href, '_blank', 'noopener'); return; }
-      lab.textContent = 'Preparing…';
-      const blob = await (await fetch(a.href)).blob();
-      await dl.save({ filename:a.getAttribute('download'), data:blob });
-    }catch(err){ if(err && err.code && err.code !== 'declined') window.open(a.href, '_blank', 'noopener'); }
-    finally{ lab.textContent = was; delete a.dataset.busy; }
+      const url = await ssUrl(a.dataset.refPdf), name = a.dataset.name;
+      const dl = window.claude && window.claude.use ? await window.claude.use('downloads').catch(() => null) : null;
+      if(dl){ const blob = await (await fetch(url)).blob(); await dl.save({ filename:name, data:blob }); }
+      else { const t = document.createElement('a'); t.href = url; t.download = name; document.body.appendChild(t); t.click(); t.remove(); }
+    }catch(err){ lab.textContent = 'Couldn’t prepare the PDF'; setTimeout(() => { lab.textContent = was; }, 2500); delete a.dataset.busy; return; }
+    lab.textContent = was; delete a.dataset.busy;
   }));
 }
 function openContact(){
@@ -6609,7 +6664,7 @@ function openContact(){
       </div>
       </div>
       <nav class="ct-rail" aria-label="Portfolio and contact">
-        <button class="ct-btn ct-cv" type="button" id="ctCv"><span class="ct-ic">CV</span><span><b>Curriculum vitae</b><small>PDF · 2 pages</small></span><span class="ct-go" aria-hidden="true">↓</span></button>
+        <button class="ct-btn ct-cv" type="button" id="ctCv"><span class="ct-ic">CV</span><span><b>Curriculum vitae</b><small>PDF · 4 pages</small></span><span class="ct-go" aria-hidden="true">↓</span></button>
         ${[...$('#abTiles').querySelectorAll('a')].map(t => `<a class="ct-btn" href="${t.getAttribute('href')}"${t.target ? ' target="_blank" rel="noopener"' : ''}><span class="ct-ic">${t.querySelector('.ab-ico').innerHTML}</span><span><b>${t.querySelector('b:not(.ab-glyph)').textContent}</b><small>${t.querySelector('small').innerHTML}</small></span><span class="ct-go" aria-hidden="true">${ARROW}</span></a>`).join('')}
       </nav>
     </div>
@@ -6983,9 +7038,78 @@ const FOLD = (() => {
   return { frame };
 })();
 
+/* The circular gallery without WebGL: the same curved row of posters and labels, drawn with plain elements and
+   CSS transforms. Drag, scroll, arrow keys and clicks behave like the WebGL version, and it answers the same calls. */
+function createCssGallery(container, options){
+  const s = Object.assign({ items:[], bend:3, itemSize:1, itemAspect:0.78, gap:0.26, textColor:'#8d7f7d', label:'Image gallery', onOpen:null, onActiveChange:null }, options);
+  const n = s.items.length, wrapN = v => ((v % n) + n) % n;
+  const root = document.createElement('div'); root.className = 'cssg'; root.setAttribute('role', 'group'); root.setAttribute('aria-label', s.label);
+  const cards = s.items.map((it, i) => {
+    const el = document.createElement('button'); el.type = 'button'; el.className = 'cssg-card';
+    el.setAttribute('aria-label', `${it.alt || it.text}, ${i + 1} of ${n}`);
+    const cv = document.createElement('canvas'); cv.className = 'cssg-pic'; cv.setAttribute('aria-hidden', 'true');
+    const lb = document.createElement('span'); lb.className = 'cssg-label'; lb.style.color = s.textColor; lb.setAttribute('aria-hidden', 'true');
+    el.append(cv, lb); root.appendChild(el);
+    el.addEventListener('click', e => { if(moved > 6) return; e.preventDefault(); if(i === wrapN(Math.round(pos))) s.onOpen && s.onOpen(i); else goTo(i); });
+    return { el, cv, lb, it, x:0, y:0, w:0, h:0, angle:0, alpha:1 };
+  });
+  container.appendChild(root);
+  const paint = () => cards.forEach(c => {
+    const src = c.it.canvas; c.lb.textContent = c.it.text || '';
+    c.cv.style.visibility = c.it.hide ? 'hidden' : '';
+    if(!src || !src.width) return;
+    if(c.cv.width !== src.width || c.cv.height !== src.height){ c.cv.width = src.width; c.cv.height = src.height; }
+    const g = c.cv.getContext('2d'); g.clearRect(0, 0, c.cv.width, c.cv.height); try{ g.drawImage(src, 0, 0); }catch(e){}
+  });
+  let pos = 0, target = 0, raf = 0, paused = false, active = -1, moved = 0;
+  const geo = () => {
+    const r = container.getBoundingClientRect(), H = r.height || innerHeight * 0.7, W = r.width || innerWidth;
+    const h = Math.min(H * 0.5, W * 0.62 / s.itemAspect, W < 760 ? W * 0.9 / s.itemAspect : W * 0.26 / s.itemAspect) * s.itemSize;
+    const w = h * s.itemAspect; return { W, H, w, h, spacing:w * (1 + s.gap), R:W * (1.4 + 3 / Math.max(.5, s.bend)) };
+  };
+  const layout = () => {
+    const g = geo();
+    cards.forEach((c, i) => {
+      let d = i - pos; d = d - Math.round(d / n) * n;
+      const x = d * g.spacing, angle = Math.asin(Math.max(-0.9, Math.min(0.9, x / g.R))), y = g.R - Math.sqrt(Math.max(0, g.R * g.R - x * x));
+      const edge = Math.abs(x) / (g.W / 2), alpha = Math.max(0, Math.min(1, (1.25 - edge) / 0.35));
+      Object.assign(c, { x, y, w:g.w, h:g.h, angle, alpha });
+      c.el.style.width = g.w + 'px'; c.el.style.height = g.h + 'px';
+      c.el.style.transform = `translate(-50%,-50%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${angle.toFixed(4)}rad)`;
+      c.el.style.opacity = alpha.toFixed(3); c.el.style.zIndex = String(100 - Math.round(Math.abs(d) * 10));
+      c.el.tabIndex = Math.abs(d) < 0.5 ? 0 : -1; c.el.style.pointerEvents = alpha < 0.2 ? 'none' : '';
+      c.lb.style.fontSize = Math.max(16, g.h * 0.075) + 'px';
+    });
+    const a = wrapN(Math.round(pos)); if(a !== active){ active = a; s.onActiveChange && s.onActiveChange(a); }
+  };
+  const tick = () => { raf = 0; pos += (target - pos) * 0.16; if(Math.abs(target - pos) < 0.001) pos = target; layout(); if(pos !== target && !paused) raf = requestAnimationFrame(tick); };
+  const wake = () => { if(!raf && !paused) raf = requestAnimationFrame(tick); };
+  const goTo = i => { let d = i - wrapN(target); d = d - Math.round(d / n) * n; target = Math.round(target) + d; wake(); };
+  root.addEventListener('wheel', e => { if(paused) return; e.preventDefault(); target += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) / 400; clearTimeout(root._snap); root._snap = setTimeout(() => { target = Math.round(target); wake(); }, 140); wake(); }, { passive:false });
+  let dragX = null, start = 0;
+  root.addEventListener('pointerdown', e => { dragX = e.clientX; start = target; moved = 0; });
+  addEventListener('pointermove', e => { if(dragX === null) return; const dx = e.clientX - dragX; moved = Math.max(moved, Math.abs(dx)); target = start - dx / geo().spacing; wake(); });
+  addEventListener('pointerup', () => { if(dragX === null) return; dragX = null; target = Math.round(target); wake(); });
+  addEventListener('resize', () => layout());
+  paint(); layout();
+  return {
+    wake,
+    pause: b => { paused = b; root.hidden = !!b; if(!b){ paint(); layout(); } },
+    focus: i => goTo(i),
+    step: k => { target = Math.round(target) + k; wake(); },
+    activeIndex: () => wrapN(Math.round(target)),
+    contains: el => root.contains(el),
+    cardRect: index => {
+      const r = container.getBoundingClientRect(); let best = null;
+      cards.forEach((c, i) => { if(i === index) best = c; });
+      return best && { x:r.left + r.width / 2 + best.x, y:r.top + r.height / 2 + best.y, w:best.w, h:best.h, angle:best.angle, alpha:best.alpha };
+    }
+  };
+}
+
 function initHome(){
   posterize();
-  gallery = createCircularGallery($('#stage'), {
+  const galleryOpts = {
     items: HSLOT.map(sl => ({ canvas:HOME[sl.i].id === 'contact' ? TALK_BLANK : sl.scene.cvPoster, get text(){ return sl.label; }, get alt(){ return sl.name; }, get clear(){ return sl.clear; }, get hide(){ return sl.hide; } })),
     live: true,
     label: 'LOLO sections',
@@ -7005,7 +7129,8 @@ function initHome(){
       if(i === j) s.scene.move(u * s.scene.w, v * s.scene.h);
       else if(s.scene.p.in) s.scene.leave();
     })
-  });
+  };
+  gallery = createCircularGallery($('#stage'), galleryOpts) || createCssGallery($('#stage'), galleryOpts);
   const boardOpts = window.BOARD_OPTS = {
     items: SECTIONS.map(s => ({ scene:s.id === 'contact' ? TALK_STICKER : s.scene, name:s.name, num:SECTIONS.indexOf(s) + 1, get kind(){ return s.kind; }, link:'#' + s.id, id:s.id, sticker:s.id === 'about' || s.id === 'contact', folder:['works', 'research', 'experiments', 'press'].includes(s.id), folderColor:{ research:'#4a6cf0', experiments:'#2f9e7a', press:'#e0a32b' }[s.id] || '#8f6fe0' })),
     files: id => {
@@ -7057,7 +7182,7 @@ function initHome(){
   }));
   let saved = null;
   try{ saved = localStorage.getItem('lolo-view'); }catch(e){}
-  if(!gallery){ $('#viewCircular').disabled = true; saved = 'board'; }
+  if(!gallery){ const vc = $('#viewCircular'); if(vc) vc.disabled = true; saved = 'board'; }
   homeMode = 'board';
   viewG = createGooeyNav($('#viewMount'), {
     tag:'div', label:'Gallery view', pressed:true, theme:'light', size:'sm', className:'view-gooey',
@@ -7169,14 +7294,24 @@ const EXP_IC = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://ww
 /* ================= ABOUT PAGE CHARACTER ================= */
 /* The living portrait's own WebGL canvas sits in the About page; her eyes follow the pointer anywhere on the page
    and she can be grabbed wherever her picture is solid. */
+/* without WebGL she can't move, so her rendered picture stands in (the look the visitor last picked) */
+function charStill(){
+  const C = DATA.lolo; let i = 0;
+  try{ i = Math.max(0, C.looks.findIndex(l => l.id === localStorage.getItem('lolo-look'))); }catch(e){}
+  return C.looks[i].base;
+}
+function showStill(host, alt){
+  if(!host || host.querySelector('img.char-still')) return;
+  const im = new Image(); im.className = 'char-still'; im.alt = alt; im.decoding = 'async'; im.src = charStill(); host.prepend(im);
+}
 const aboutChar = { pt:null };
 function aboutPortrait(){
   const pt = aboutChar.pt = aboutChar.pt || (SECTIONS[0].scene.pt);
   const cv = pt.canvas;
   if(!pt.ok){
     /* no WebGL: show her resting picture instead */
-    cv.remove();
-    if(!$('#mascot img')){ const im = new Image(); im.alt = "Laura's cartoon character with big curly black hair"; im.src = pt.picture('rest').toDataURL(); $('#mascot').prepend(im); }
+    if(cv.parentNode === $('#mascot')) cv.remove();
+    showStill($('#mascot'), "Laura's 3D character: curly brown hair, white puffer jacket and colourful sneakers");
     return pt;
   }
   if(cv.parentNode !== $('#mascot')){
@@ -7239,9 +7374,10 @@ function syncTone(){ const dark = view === 'home' && homeMode === 'board' && pfK
 function boardPortrait(){
   const pt = boardChar.pt = SECTIONS[0].scene.pt, host = activeBoard().mascot;
   if(!pt) return;
+  pt.onFail = () => { boardPortrait(); if($('#mascot') && pt.canvas.parentNode === $('#mascot')) aboutPortrait(); };
   if(!pt.ok){
-    pt.canvas.remove();
-    if(!host.querySelector('img')){ const im = new Image(); im.alt = "Laura's cartoon character"; im.src = pt.picture('rest').toDataURL(); host.prepend(im); }
+    if(pt.canvas.parentNode === host) pt.canvas.remove();
+    showStill(host, "Laura's 3D character");
     return;
   }
   if(pt.canvas.parentNode !== host){
@@ -7490,8 +7626,46 @@ const TOUR = (() => {
 $('#project').tabIndex = -1;
 buildAbout();
 applyPortfolio();
+/* ================= VIDEO SAFETY NETS =================
+   Embedded players (YouTube, Vimeo, Marvel) get a plain link underneath, in case the player is blocked or slow.
+   One of her own videos that fails to load is replaced by its picture with a link to open the video directly. */
+(() => {
+  const EXT = src => {
+    let m = src.match(/youtube(?:-nocookie)?\.com\/embed\/([\w-]+)/); if(m) return ['https://www.youtube.com/watch?v=' + m[1], 'Watch on YouTube'];
+    m = src.match(/player\.vimeo\.com\/video\/(\d+)(?:\?h=(\w+))?/); if(m) return ['https://vimeo.com/' + m[1] + (m[2] ? '/' + m[2] : ''), 'Watch on Vimeo'];
+    m = src.match(/marvelapp\.com\/prototype\/(\w+)/); if(m) return ['https://marvelapp.com/prototype/' + m[1], 'Open the prototype on Marvel'];
+    return null;
+  };
+  const linkFrames = root => (root.querySelectorAll ? root.querySelectorAll('iframe:not([data-ext-done])') : []).forEach(fr => {
+    fr.dataset.extDone = '1'; const e = EXT(fr.getAttribute('src') || ''); if(!e) return;
+    const box = fr.closest('.vw') || fr.closest('.pj-video, .ps-hero-vid, .pj-mv-phone') || fr.parentElement; if(!box || !box.parentNode) return;
+    if(box.nextElementSibling && box.nextElementSibling.classList.contains('ext-watch')) return;
+    const a = document.createElement('a'); a.className = 'ext-watch'; a.href = e[0]; a.target = '_blank'; a.rel = 'noopener';
+    a.innerHTML = `${e[1]} <span aria-hidden="true">↗</span><span class="sr"> (opens in a new tab)</span>`; box.after(a);
+  });
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && linkFrames(n)))).observe(document.body, { childList:true, subtree:true });
+  linkFrames(document);
+  const failVideo = v => {
+    if(!v || v.dataset.failed) return; v.dataset.failed = '1';
+    const url = v.dataset.src || v.currentSrc || v.getAttribute('src') || (v.querySelector('source') || {}).src || '';
+    const poster = v.getAttribute('poster') || v.dataset.lposter || '';
+    const host = v.parentElement; if(!host) return;
+    if(getComputedStyle(host).position === 'static') host.style.position = 'relative';
+    const d = document.createElement('div'); d.className = 'vid-fail';
+    if(poster) d.style.backgroundImage = `url("${poster}")`;
+    d.innerHTML = `<p>This video couldn’t play here.</p>${url ? `<a href="${url}" target="_blank" rel="noopener">Open the video <span aria-hidden="true">↗</span></a>` : ''}`;
+    host.appendChild(d); host.classList.add('vid-failed');
+  };
+  document.addEventListener('error', e => {
+    const t = e.target;
+    if(t && t.tagName === 'VIDEO' && t.error) failVideo(t);
+    else if(t && t.tagName === 'SOURCE' && t.parentElement && t.parentElement.tagName === 'VIDEO' && !t.nextElementSibling) failVideo(t.parentElement);
+  }, true);
+})();
+
 initHome();
 route();
+document.documentElement.classList.add('app-ready');
 let lastT = performance.now();
 (function loop(now){
   const dt = Math.min(0.05, Math.max(0.001, (now - lastT) / 1000)); lastT = now;

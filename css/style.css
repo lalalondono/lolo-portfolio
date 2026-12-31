@@ -4278,3 +4278,41 @@ body[data-pf="3d"] .pj-pair{background:#0e0e10}
 .ss-vid.playing .ss-play{display:none}
 .ss-tile:has(.ss-vid.playing) .ss-cap{opacity:0;pointer-events:none;transition:opacity .3s}
 @media (max-width:700px){.ss-play{width:62px;height:62px}.ss-play svg{width:26px;height:26px}}
+/* the plain introduction: shown only when the interactive portfolio can't start */
+.static-intro{display:block;position:fixed;inset:0;z-index:29;overflow:auto;background:var(--paper,#f4f0ec);padding:96px 24px 40px}
+html.js .static-intro{display:none}
+html.js.app-failed:not(.app-ready) .static-intro{display:block}
+.si-card{max-width:980px;margin:0 auto;display:grid;grid-template-columns:minmax(200px,340px) 1fr;gap:40px;align-items:center}
+.si-char{width:100%;height:auto;border-radius:28px;background:linear-gradient(160deg,#d9c8f3,#f6d5c6 55%,#bfe6d8)}
+.si-kicker{margin:0 0 6px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.6}
+.si-name{margin:0;font-size:clamp(34px,5vw,54px);line-height:1.05;font-weight:600}
+.si-role{margin:12px 0 2px;font-weight:600}
+.si-sub{margin:0 0 16px;opacity:.7;font-size:14px}
+.si-bio{margin:0 0 18px;max-width:58ch}
+.si-links{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.si-links a{padding:8px 14px;border-radius:999px;background:#1f1b1b;color:#fff;text-decoration:none;font-size:14px;font-weight:600}
+.si-links a:hover,.si-links a:focus-visible{background:#3552d6}
+.si-note{margin:0;font-size:13px;opacity:.65;max-width:58ch}
+@media (max-width:700px){.static-intro{padding:84px 18px 32px}.si-card{grid-template-columns:1fr;gap:20px}.si-char{max-width:280px;margin:0 auto}}
+/* video safety nets */
+.ext-watch{display:inline-flex;align-items:center;gap:4px;margin:8px 2px 0;font-size:13px;font-weight:600;color:inherit;opacity:.75;text-decoration:underline;text-underline-offset:3px}
+.ext-watch:hover,.ext-watch:focus-visible{opacity:1}
+.vid-fail{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:16px;background:#1f1b1b center/cover no-repeat;color:#fff;border-radius:inherit}
+.vid-fail::before{content:"";position:absolute;inset:0;background:rgba(15,12,12,.55);border-radius:inherit}
+.vid-fail p,.vid-fail a{position:relative;margin:0}
+.vid-fail p{font-size:14px;font-weight:600}
+.vid-fail a{padding:8px 14px;border-radius:999px;background:#fff;color:#141414;text-decoration:none;font-size:14px;font-weight:600}
+.vid-failed .ss-play,.vid-failed .ss-full{display:none}
+/* circular gallery without WebGL */
+.cssg{position:absolute;inset:0;overflow:hidden;touch-action:pan-y;user-select:none}
+.cssg-card{position:absolute;left:50%;top:50%;padding:0;border:0;background:none;cursor:pointer;transition:opacity .2s;will-change:transform}
+.cssg-card:focus-visible{outline:3px solid #3552d6;outline-offset:6px;border-radius:18px}
+.cssg-pic{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.cssg-label{position:absolute;left:50%;top:100%;transform:translate(-50%,10%);white-space:nowrap;font-weight:700;font-family:var(--f-ui,Inter),sans-serif;pointer-events:none}
+/* Student Samples lock screen */
+.ss-lockcard .rs-lock{grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:340px}
+.ss-lock-icons{display:flex;flex-wrap:wrap;gap:14px;align-content:center;justify-content:center;padding:32px;background:radial-gradient(circle at 50% 40%,rgba(20,163,168,.35),transparent 70%)}
+.ss-lock-icons img{width:72px;height:72px;border-radius:18px;box-shadow:0 10px 24px -10px rgba(0,0,0,.5)}
+@media (max-width:760px){.ss-lockcard .rs-lock{grid-template-columns:minmax(0,1fr);min-height:0}.ss-lock-icons{padding:22px 16px 6px;gap:10px}.ss-lock-icons img{width:48px;height:48px;border-radius:13px}}
+.ss-vid.ss-loading::after{content:"";position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;animation:ssSpin .8s linear infinite;z-index:5}
+@keyframes ssSpin{to{transform:rotate(360deg)}}
